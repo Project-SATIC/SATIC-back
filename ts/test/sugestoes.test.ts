@@ -246,4 +246,28 @@ describe("Geração de horários candidatos", () => {
         const formatos = new Set(livre.map((h) => formatoDoHorario(h).join("+")));
         for (const f of ["4", "2+2", "3+1", "1+1+1+1"]) assert.ok(formatos.has(f), f);
     });
+
+    test("prioriza aulas contíguas e evita choque e tempos ociosos no mesmo (Curso, Período), inclusive em turmas conjuntas CC, EC", () => {
+        const { salas } = gradeReal();
+        const tAlvo = { ...turma("COMP360-01"), cursosOfertados: "CC", periodo: "1º", horarioSigaa: "35M12", aulasSemanais: 4 };
+        const tConjuntaMesmoPeriodo = {
+            ...turma("ECOM003-01"),
+            cursosOfertados: "CC, EC",
+            periodo: "1º",
+            horarioSigaa: "24M12",
+            aulasSemanais: 4,
+        };
+        const alocExistente: Alocacao = {
+            id: 999,
+            turma: tConjuntaMesmoPeriodo,
+            sala: salas[0],
+            horarioCodigo: "24M12",
+            status: "RASCUNHO",
+        };
+        const cands = gerarHorariosCandidatos(tAlvo, "24M12", false, [alocExistente]);
+        const posContiguo = cands.indexOf("24M34"); // colado em 24M12 (zero janela ociosa)
+        const posComJanela = cands.indexOf("24M56"); // deixa M3-M4 ocioso no 1º período
+        assert.ok(posContiguo !== -1 && posComJanela !== -1);
+        assert.ok(posContiguo < posComJanela, `esperava 24M34 (${posContiguo}) antes de 24M56 (${posComJanela})`);
+    });
 });

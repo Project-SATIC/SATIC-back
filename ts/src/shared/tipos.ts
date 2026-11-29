@@ -68,6 +68,8 @@ export interface Turma {
     semestre: string;
     /** Ex: "CC", "EC" ou "CC, EC" para turmas conjuntas. */
     cursosOfertados: string;
+    /** Período curricular da turma: "1º".."8º" ou "Eletiva". */
+    periodo?: string | null;
     /** Notação SIGAA, ex: "35M34" ou "2T56 6T12". */
     horarioSigaa: string;
     vagas: number;
@@ -136,4 +138,43 @@ export function chaveTurma(turma: Turma): string {
 
 export function identificadorExibicao(turma: Turma): string {
     return `[${turma.disciplina.codigo}] ${turma.disciplina.nome} (T${turma.codigoTurma}) [${turma.cursosOfertados}]`;
+}
+
+/**
+ * Extrai a lista normalizada de cursos atendidos por uma turma (ex.: "CC, EC" -> ["CC", "EC"]).
+ * Independente do prefixo do código da disciplina (COMP*, ECOM*, IART*).
+ */
+export function cursosDaTurma(turma: Pick<Turma, "cursosOfertados"> | null | undefined): string[] {
+    if (!turma?.cursosOfertados) return [];
+    return String(turma.cursosOfertados)
+        .split(/[,;/]+/)
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean);
+}
+
+const PERIODO_PADRAO_POR_DISCIPLINA: Readonly<Record<string, string>> = {
+    COMP359: "1º", COMP360: "1º", COMP361: "1º", COMP362: "1º", CPT0035: "1º",
+    ECOM002: "1º", ECOM003: "1º", ECOM005: "1º", ECOM006: "1º", FALE0002: "1º",
+    IART001: "1º", IART002: "1º",
+    COMP364: "2º", COMP366: "2º", CPT0036: "2º", ECOM007: "2º", ECOM008: "2º",
+    ECOM011: "2º", ECOM012: "2º", ECOM013: "2º", ECOM057: "2º", IF0001: "2º",
+    COMP369: "3º", COMP370: "3º", COMP372: "3º", ECOM014: "3º", ECOM015: "3º",
+    ECOM017: "3º", ECOM018: "3º", ECOM019: "3º", ECOM020: "3º", IF0002: "3º",
+    COMP373: "4º", COMP376: "4º", COMP377: "4º", ECOM021: "4º", ECOM023: "4º",
+    ECOM024: "4º", ECOM025: "4º", ECOM027: "4º", ECOM033: "4º", IF0003: "4º", IF0006: "4º",
+    COMP379: "5º", COMP381: "5º", COMP382: "5º", COMP383: "5º", ECOM028: "5º",
+    ECOM029: "5º", ECOM030: "5º", ECOM031: "5º", ECOM032: "5º", ECOM036: "5º",
+    ECOM041: "5º", ECIV018: "5º",
+    COMP384: "6º", COMP386: "6º", COMP387: "6º", COMP389: "6º", COMP390: "6º",
+    ECOM034: "6º", ECOM035: "6º", ECOM037: "6º", ECOM039: "6º", ECOM040: "6º",
+    ECOM042: "6º", ECOM066: "6º", ECIV026: "6º",
+    COMP385: "7º", COMP388: "7º", COMP392: "7º", COMP395: "7º", COMP399: "7º",
+    ECOM048: "7º", ECOM058: "7º", ECOM059: "7º", ECOM060: "7º", ECOM063: "7º",
+    ECOM061: "8º", ECOM062: "8º", ECOM087: "8º",
+};
+
+/** Retorna o período curricular padrão ("1º".."8º" ou "Eletiva") de uma disciplina do IC/UFAL. */
+export function periodoCurricularPadrao(codigoDisciplina: string | null | undefined): string {
+    if (!codigoDisciplina) return "Eletiva";
+    return PERIODO_PADRAO_POR_DISCIPLINA[codigoDisciplina.trim().toUpperCase()] ?? "Eletiva";
 }
