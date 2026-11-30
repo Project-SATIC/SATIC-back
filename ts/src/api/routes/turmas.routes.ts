@@ -54,7 +54,7 @@ export function criarTurmasRouter(repo: RepoTurmasRota = new TurmaRepository()):
             ? null
             : lerInteiroOpcional(body.aulasSemanais, "aulasSemanais", 1, 30);
 
-        const periodo = lerTextoOpcionalCorpo(body.periodo, "periodo", 20);
+        const periodo = lerTextoOpcionalCorpo(body.periodo, "periodo", 60);
 
         const dados: CriarTurmaInput = {
             disciplinaCodigo,
@@ -85,7 +85,7 @@ export function criarTurmasRouter(repo: RepoTurmasRota = new TurmaRepository()):
         if (body.semestre !== undefined) dados.semestre = lerSemestre(body.semestre);
         const cursosOfertados = lerTextoOpcionalCorpo(body.cursosOfertados, "cursosOfertados", 100);
         if (cursosOfertados !== undefined) dados.cursosOfertados = cursosOfertados;
-        const periodo = lerTextoOpcionalCorpo(body.periodo, "periodo", 20);
+        const periodo = lerTextoOpcionalCorpo(body.periodo, "periodo", 60);
         if (periodo !== undefined) dados.periodo = periodo;
         const vagas = lerInteiroOpcional(body.vagas, "vagas", 0, 2000);
         if (vagas !== undefined) dados.vagas = vagas;

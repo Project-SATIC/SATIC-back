@@ -189,7 +189,7 @@ export function mapearTurma(r: TurmaRow, docentes: Map<number, DocentesDaTurma>)
         codigoTurma: r.t_codigo,
         semestre: r.t_semestre,
         cursosOfertados: r.t_cursos,
-        periodo: r.t_periodo ?? periodoCurricularPadrao(r.d_codigo),
+        periodo: r.t_periodo ?? periodoCurricularPadrao(r.d_codigo, r.t_cursos),
         vagas: Number(r.t_vagas),
         matriculados: Number(r.t_matriculados),
         requerAlocacaoIc: Boolean(r.t_requer_ic),
@@ -226,7 +226,7 @@ export class TurmaRepository {
         // Falha cedo com mensagem clara em vez de gravar um horário que o motor não sabe ler
         const aulasNoHorario = obterConjuntoSlots(turma.horarioSigaa).size;
         const aulasSemanais = turma.aulasSemanais ?? (aulasNoHorario > 0 ? aulasNoHorario : null);
-        const periodo = turma.periodo?.trim() || periodoCurricularPadrao(turma.disciplina.codigo);
+        const periodo = turma.periodo?.trim() || periodoCurricularPadrao(turma.disciplina.codigo, turma.cursosOfertados);
 
         return comTransacao(async (db) => {
             const sqlTurma = `
@@ -283,7 +283,7 @@ export class TurmaRepository {
         const aulasSemanais = dados.aulasSemanais !== undefined
             ? dados.aulasSemanais
             : (aulasNoHorario > 0 ? aulasNoHorario : null);
-        const periodo = dados.periodo?.trim() || periodoCurricularPadrao(dados.disciplinaCodigo);
+        const periodo = dados.periodo?.trim() || periodoCurricularPadrao(dados.disciplinaCodigo, dados.cursosOfertados);
 
         return comTransacao(async (db) => {
             const res = await db.query<{ id: number }>(`
@@ -355,7 +355,7 @@ export class TurmaRepository {
                 dados.codigoTurma ?? atual.codigoTurma,
                 dados.semestre ?? atual.semestre,
                 dados.cursosOfertados ?? atual.cursosOfertados,
-                dados.periodo?.trim() || atual.periodo || periodoCurricularPadrao(atual.disciplina.codigo),
+                dados.periodo?.trim() || atual.periodo || periodoCurricularPadrao(atual.disciplina.codigo, dados.cursosOfertados ?? atual.cursosOfertados),
                 dados.vagas ?? atual.vagas,
                 dados.matriculados ?? atual.matriculados,
                 dados.requerAlocacaoIc ?? atual.requerAlocacaoIc,

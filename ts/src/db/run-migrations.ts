@@ -40,7 +40,7 @@ async function main(): Promise<void> {
 
     console.log("[SATIC-DB] Testando conexão com PostgreSQL...");
     let conn = await testConnection();
-    if (!conn.ok && conn.message && /não existe o banco de dados|does not exist/i.test(conn.message)) {
+    if (!conn.ok && conn.message && /banco de dados.*n.?o existe|n.?o existe.*banco de dados|does not exist/i.test(conn.message)) {
         await closePool();
         if (await tentarCriarBancoSeAusente()) {
             conn = await testConnection();

@@ -26,7 +26,7 @@ import {
     montarHorarioSigaa, turnosPermitidos, verificarFormatoHorario,
     type Aula,
 } from "../shared/grade.ts";
-import { chaveTurma, cursosDaTurma, mesmaTurma, periodoCurricularPadrao } from "../shared/tipos.ts";
+import { chaveTurma, mesmaTurma, periodosPorCursoDaTurma } from "../shared/tipos.ts";
 import type { Alocacao, DiaSemana, Sala, Turma } from "../shared/tipos.ts";
 import {
     diagnosticarViolacoes, ordenarSalasSoftConstraint, verificarCapacidade, verificarChoqueProfessor, verificarChoqueSala,
@@ -239,17 +239,20 @@ export function gerarHorariosCandidatos(
         }
     }
 
-    const periodoAlvo = (turma.periodo ?? periodoCurricularPadrao(turma.disciplina?.codigo)).trim();
-    const ehObrigatoria = Boolean(periodoAlvo && periodoAlvo !== "Eletiva" && periodoAlvo !== "—");
-    const cursosAlvo = new Set(cursosDaTurma(turma));
+    const periodosAlvo = periodosPorCursoDaTurma(turma);
+    const paresObrigatoriosAlvo = Object.entries(periodosAlvo).filter(
+        ([, per]) => Boolean(per && per !== "Eletiva" && per !== "—"),
+    );
     const slotsOcupadosPeriodo = new Set<string>();
     const indicesPorDiaTurnoPeriodo = new Map<string, Set<number>>();
-    if (ehObrigatoria && alocacoesContexto.length > 0 && cursosAlvo.size > 0) {
+    if (paresObrigatoriosAlvo.length > 0 && alocacoesContexto.length > 0) {
         for (const a of alocacoesContexto) {
             if (mesmaTurma(a.turma, turma) || a.turma.disciplina.codigo === turma.disciplina.codigo) continue;
-            const perA = (a.turma.periodo ?? periodoCurricularPadrao(a.turma.disciplina?.codigo)).trim();
-            if (perA !== periodoAlvo) continue;
-            if (!cursosDaTurma(a.turma).some((c) => cursosAlvo.has(c))) continue;
+            const periodosOutra = periodosPorCursoDaTurma(a.turma);
+            const compartilhaCursoEPeriodo = paresObrigatoriosAlvo.some(
+                ([curso, perAlvo]) => periodosOutra[curso] === perAlvo,
+            );
+            if (!compartilhaCursoEPeriodo) continue;
             for (const aula of aulasSeguro(a.horarioCodigo)) {
                 slotsOcupadosPeriodo.add(idAula(aula));
                 const chaveDT = `${aula.dia}-${aula.turno}`;

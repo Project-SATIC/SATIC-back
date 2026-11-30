@@ -124,6 +124,7 @@ export function carregarBase2026_2(ofertas: readonly OfertaRegistro[] = OFERTAS_
         if (existente) {
             if (!existente.cursosOfertados.includes(reg.curso)) {
                 existente.cursosOfertados = `${existente.cursosOfertados}, ${reg.curso}`;
+                existente.periodo = periodoCurricularPadrao(reg.codigoDisciplina, existente.cursosOfertados);
             }
             conjuntas++;
             continue;
@@ -137,7 +138,7 @@ export function carregarBase2026_2(ofertas: readonly OfertaRegistro[] = OFERTAS_
             codigoTurma: reg.codigoTurma,
             semestre: SEMESTRE,
             cursosOfertados: reg.curso,
-            periodo: periodoCurricularPadrao(reg.codigoDisciplina),
+            periodo: periodoCurricularPadrao(reg.codigoDisciplina, reg.curso),
             horarioSigaa: reg.horarioSigaa,
             vagas: reg.vagas,
             matriculados: reg.matriculados,
