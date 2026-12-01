@@ -21,9 +21,9 @@
    npm.cmd run db:seed
    npm.cmd start
    ```
-2. **Terminal 2 — Frontend (`SATIC-front/tests/experiment_4`):**
+2. **Terminal 2 — Frontend (`SATIC-front`):**
    ```powershell
-   cd "c:\Users\g4bri\Documents\Workspaces\VSCode Workspace\SATIC-front\tests\experiment_4"
+   cd "c:\Users\g4bri\Documents\Workspaces\VSCode Workspace\SATIC-front"
    node tools/serve.cjs
    ```
 
