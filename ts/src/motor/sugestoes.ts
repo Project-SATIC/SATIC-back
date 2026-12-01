@@ -26,7 +26,7 @@ import {
     montarHorarioSigaa, turnosPermitidos, verificarFormatoHorario,
     type Aula,
 } from "../shared/grade.ts";
-import { chaveTurma, mesmaTurma } from "../shared/tipos.ts";
+import { chaveTurma, mesmaTurma, periodosPorCursoDaTurma } from "../shared/tipos.ts";
 import type { Alocacao, DiaSemana, Sala, Turma } from "../shared/tipos.ts";
 import {
     diagnosticarViolacoes, ordenarSalasSoftConstraint, verificarCapacidade, verificarChoqueProfessor, verificarChoqueSala,
@@ -169,7 +169,12 @@ function mudanca(turma: Turma, atual: Alocacao | undefined, sala: Sala, horario:
  * em blocos de até 6 (ou 4 à noite). Um bloco por dia, só nos turnos do curso, SEG–SEX
  * (SAB só se a turma já tinha aula no sábado).
  */
-export function gerarHorariosCandidatos(turma: Turma, horarioAtual: string, mudarFormato = false): string[] {
+export function gerarHorariosCandidatos(
+    turma: Turma,
+    horarioAtual: string,
+    mudarFormato = false,
+    alocacoesContexto: readonly Alocacao[] = [],
+): string[] {
     const aulasAtuais = aulasSeguro(horarioAtual);
     const total = turma.aulasSemanais ?? aulasAtuais.length;
     if (total <= 0) return [];
@@ -234,6 +239,33 @@ export function gerarHorariosCandidatos(turma: Turma, horarioAtual: string, muda
         }
     }
 
+    const periodosAlvo = periodosPorCursoDaTurma(turma);
+    const paresObrigatoriosAlvo = Object.entries(periodosAlvo).filter(
+        ([, per]) => Boolean(per && per !== "Eletiva" && per !== "—"),
+    );
+    const slotsOcupadosPeriodo = new Set<string>();
+    const indicesPorDiaTurnoPeriodo = new Map<string, Set<number>>();
+    if (paresObrigatoriosAlvo.length > 0 && alocacoesContexto.length > 0) {
+        for (const a of alocacoesContexto) {
+            if (mesmaTurma(a.turma, turma) || a.turma.disciplina.codigo === turma.disciplina.codigo) continue;
+            const periodosOutra = periodosPorCursoDaTurma(a.turma);
+            const compartilhaCursoEPeriodo = paresObrigatoriosAlvo.some(
+                ([curso, perAlvo]) => periodosOutra[curso] === perAlvo,
+            );
+            if (!compartilhaCursoEPeriodo) continue;
+            for (const aula of aulasSeguro(a.horarioCodigo)) {
+                slotsOcupadosPeriodo.add(idAula(aula));
+                const chaveDT = `${aula.dia}-${aula.turno}`;
+                let conj = indicesPorDiaTurnoPeriodo.get(chaveDT);
+                if (!conj) {
+                    conj = new Set<number>();
+                    indicesPorDiaTurnoPeriodo.set(chaveDT, conj);
+                }
+                conj.add(aula.indice);
+            }
+        }
+    }
+
     const parecenca = (h: string) => {
         const aulas = aulasDoHorario(h);
         const iguais = aulas.filter((a) => atualSet.has(idAula(a))).length;
@@ -242,7 +274,26 @@ export function gerarHorariosCandidatos(turma: Turma, horarioAtual: string, muda
         const preferenciais = preferidosSet.size > 0
             ? aulas.filter((a) => preferidosSet.has(idAula(a))).length
             : 0;
-        return iguais * 100 + mesmosDias * 10 + preferenciais * 5 + mesmoTurno;
+        let bonusPeriodo = 0;
+        if (slotsOcupadosPeriodo.size > 0) {
+            const choquesPeriodo = aulas.filter((a) => slotsOcupadosPeriodo.has(idAula(a))).length;
+            bonusPeriodo -= choquesPeriodo * 40;
+            for (const bloco of blocosDoHorario(h)) {
+                const existentes = indicesPorDiaTurnoPeriodo.get(`${bloco.dia}-${bloco.turno}`);
+                if (!existentes || existentes.size === 0) continue;
+                const lista = [...existentes];
+                const minEx = Math.min(...lista);
+                const maxEx = Math.max(...lista);
+                if (bloco.fim + 1 === minEx || bloco.inicio - 1 === maxEx) {
+                    bonusPeriodo += 8;
+                } else if (bloco.inicio > maxEx + 1) {
+                    bonusPeriodo -= (bloco.inicio - maxEx - 1) * 6;
+                } else if (bloco.fim + 1 < minEx) {
+                    bonusPeriodo -= (minEx - bloco.fim - 1) * 6;
+                }
+            }
+        }
+        return iguais * 100 + mesmosDias * 10 + preferenciais * 5 + mesmoTurno + bonusPeriodo;
     };
     const pontuados = resultado.filter((h) => h !== horarioAtual).map((h) => ({ h, p: parecenca(h) }));
     pontuados.sort((a, b) => b.p - a.p || a.h.localeCompare(b.h));
@@ -372,7 +423,7 @@ export function sugerirResolucoes(
         if (nos > limite) break;
         const atual = alocPorTurma.get(t.id!);
         const hAtual = horarioEfetivo(t, atual);
-        const candidatos = [hAtual, ...gerarHorariosCandidatos(t, hAtual, mudarFormato.has(t.id!))]
+        const candidatos = [hAtual, ...gerarHorariosCandidatos(t, hAtual, mudarFormato.has(t.id!), estado.alocacoes)]
             .filter((h) => slotsSeguro(h).size > 0);
         for (const h of candidatos) {
             if (!gastar()) break;
@@ -394,7 +445,7 @@ export function sugerirResolucoes(
     for (const t of alvosTurmas.filter((x) => !resolvidos.has(x.id!))) {
         if (nos > limite) break;
         const atual = alocPorTurma.get(t.id!);
-        const horarios = [horarioEfetivo(t, atual), ...gerarHorariosCandidatos(t, horarioEfetivo(t, atual), mudarFormato.has(t.id!))]
+        const horarios = [horarioEfetivo(t, atual), ...gerarHorariosCandidatos(t, horarioEfetivo(t, atual), mudarFormato.has(t.id!), estado.alocacoes)]
             .filter((h) => slotsSeguro(h).size > 0);
         let feito = false;
         for (const h of horarios) {
@@ -467,7 +518,7 @@ export function sugerirResolucoes(
         }
         // Depois: outro horário
         if (opcoesT.length < maxAlt) {
-            for (const h of gerarHorariosCandidatos(t, hAtual, mudarFormato.has(t.id!))) {
+            for (const h of gerarHorariosCandidatos(t, hAtual, mudarFormato.has(t.id!), outros.alocacoes)) {
                 if (opcoesT.length >= maxAlt || !gastar()) break;
                 if (!horarioAceitavel(t, h, outros)) continue;
                 const s = salaLivre(t, h, salasDoPool, outros);

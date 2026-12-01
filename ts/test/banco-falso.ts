@@ -166,6 +166,7 @@ export class BancoFalso implements Executor {
     #linhaTurma(t: Turma): Record<string, unknown> {
         return {
             t_id: t.id, t_codigo: t.codigoTurma, t_semestre: t.semestre, t_cursos: t.cursosOfertados,
+            t_periodo: t.periodo ?? null,
             t_vagas: t.vagas, t_matriculados: t.matriculados, t_requer_ic: t.requerAlocacaoIc, t_horario: t.horarioSigaa,
             t_aulas: t.aulasSemanais ?? null,
             d_codigo: t.disciplina.codigo, d_nome: t.disciplina.nome, d_ch: t.disciplina.cargaHoraria, d_lab: t.disciplina.exigeLaboratorio,

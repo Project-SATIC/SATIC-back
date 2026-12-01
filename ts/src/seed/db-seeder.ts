@@ -57,7 +57,10 @@ export async function executarSeed(opcoes: OpcoesSeed = {}): Promise<{
     // IART* são do curso de Inteligência Artificial (noturno); a oferta importada do SIGAA/Java
     // as traz como "CC". A base em memória fica como no Java (gabaritos), a correção vale no banco.
     for (const t of base.turmas) {
-        if (t.disciplina.codigo.startsWith("IART") && t.cursosOfertados === "CC") t.cursosOfertados = "IA";
+        if (t.disciplina.codigo.startsWith("IART") && t.cursosOfertados === "CC") {
+            t.cursosOfertados = "IA";
+            t.periodo = "1º IA";
+        }
     }
 
     console.log(`[SATIC-SEED] Inserindo ${base.turmas.length} turmas e vínculos docentes...`);
@@ -95,12 +98,15 @@ async function main(): Promise<void> {
 
     try {
         const resumo = await executarSeed({ amostra: process.argv.includes("--amostra") });
+        const { AlocadorService } = await import("../motor/alocador.service.ts");
+        const g = await new AlocadorService().gerarAlocacao({ semestre: "2026.2" });
         console.log("\n[SATIC-SEED] Seed concluído com sucesso!");
         console.log(`  - Salas: ${resumo.salas}`);
         console.log(`  - Disciplinas: ${resumo.disciplinas}`);
         console.log(`  - Professores: ${resumo.professores}`);
         console.log(`  - Turmas: ${resumo.turmas}`);
         console.log(`  - Reservas EXTERNA_FIXA: ${resumo.reservasExternas}`);
+        console.log(`  - Alocações iniciais na grade: ${g.resumo.alocadas}/${g.resumo.totalTurmas}`);
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error("[SATIC-SEED] Erro durante o seed:", msg);

@@ -35,7 +35,7 @@ Na raiz do repositório (`SATIC-back/`):
 docker compose up -d --build
 ```
 * O container `satic-postgres` sobe com `healthcheck` (`pg_isready`).
-* O container `satic-api` (`ts/Dockerfile`, Node 22 Alpine, usuário não-root) aguarda o banco ficar saudável, executa automaticamente as migrations `001` a `006` (`AUTO_MIGRATE=true`), popula a oferta 2026.2 e gera a grade inicial caso o banco esteja vazio (`AUTO_SEED=true`), expondo a API em `http://localhost:3001`.
+* O container `satic-api` (`ts/Dockerfile`, Node 22 Alpine, usuário não-root) aguarda o banco ficar saudável, executa automaticamente as migrations `001` a `007` (`AUTO_MIGRATE=true`), popula a oferta 2026.2 e gera a grade inicial caso o banco esteja vazio (`AUTO_SEED=true`), expondo a API em `http://localhost:3001`.
 * Para subir apenas o banco via Docker e rodar a API localmente no host:
 ```powershell
 docker compose up -d postgres
@@ -53,8 +53,8 @@ PGDATABASE=satic
 Dentro da pasta `ts/`:
 ```powershell
 cd ts
-npm run migrate     # 001: 7 tabelas do modelo lógico; 002: integridade (1 alocação/turma, status, CHECKs); 003: aulas_semanais e IART como IA
-npm run db:seed     # Salas, docentes e ofertas 2026.2 + as 2 reservas EXTERNA_FIXA (IF0001-05, FALE0002-03)
+npm run migrate     # Executa migrations 001..007 (cria o banco 'satic' automaticamente se não existir)
+npm run db:seed     # Salas, docentes, ofertas 2026.2 (com períodos PPC por curso), 2 reservas EXTERNA_FIXA e alocação inicial da grade
 ```
 
 ### 4. Iniciar a API Express
@@ -67,7 +67,7 @@ npm run dev
 ### 5. Rodar a Suíte de Testes e Checagem de Tipos
 ```powershell
 npm run typecheck   # tsc --noEmit (strict: true)
-npm test            # 151 testes; não precisa instalar PostgreSQL (test/postgres-real.test.ts sobe um PostgreSQL real em memória com o PGlite)
+npm test            # 174 testes; não precisa instalar PostgreSQL (test/postgres-real.test.ts sobe um PostgreSQL real em memória com o PGlite)
 ```
 
 ---

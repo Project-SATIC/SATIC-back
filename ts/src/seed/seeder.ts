@@ -5,7 +5,7 @@
  * e as mesmas matrículas SIAPE geradas, para que o resultado do motor possa ser comparado
  * com o gabarito do Java. A persistência em SQLite é uma etapa posterior.
  */
-import type { Disciplina, Professor, Sala, Turma } from "../shared/tipos.ts";
+import { periodoCurricularPadrao, type Disciplina, type Professor, type Sala, type Turma } from "../shared/tipos.ts";
 import { OFERTAS_2026_2 } from "./ofertas-2026-2.ts";
 
 export const SEMESTRE = "2026.2";
@@ -124,6 +124,7 @@ export function carregarBase2026_2(ofertas: readonly OfertaRegistro[] = OFERTAS_
         if (existente) {
             if (!existente.cursosOfertados.includes(reg.curso)) {
                 existente.cursosOfertados = `${existente.cursosOfertados}, ${reg.curso}`;
+                existente.periodo = periodoCurricularPadrao(reg.codigoDisciplina, existente.cursosOfertados);
             }
             conjuntas++;
             continue;
@@ -137,6 +138,7 @@ export function carregarBase2026_2(ofertas: readonly OfertaRegistro[] = OFERTAS_
             codigoTurma: reg.codigoTurma,
             semestre: SEMESTRE,
             cursosOfertados: reg.curso,
+            periodo: periodoCurricularPadrao(reg.codigoDisciplina, reg.curso),
             horarioSigaa: reg.horarioSigaa,
             vagas: reg.vagas,
             matriculados: reg.matriculados,

@@ -2,7 +2,7 @@ import { comTransacao, executorPadrao, type Executor } from "../connection.ts";
 import { ErroConflito } from "../../erros.ts";
 import { obterConjuntoSlots } from "../../shared/horario-sigaa.ts";
 import { contarAulas } from "../../shared/grade.ts";
-import type { Disciplina, Professor, Turma } from "../../shared/tipos.ts";
+import { periodoCurricularPadrao, type Disciplina, type Professor, type Turma } from "../../shared/tipos.ts";
 import { parseHorarioIndisponivel } from "./professor.repository.ts";
 
 /**
@@ -12,7 +12,7 @@ import { parseHorarioIndisponivel } from "./professor.repository.ts";
  */
 export const COLUNAS_TURMA = `
     t.id AS t_id, t.codigo_turma AS t_codigo, t.semestre AS t_semestre,
-    t.cursos_ofertados AS t_cursos, t.vagas AS t_vagas,
+    t.cursos_ofertados AS t_cursos, t.periodo AS t_periodo, t.vagas AS t_vagas,
     t.matriculados AS t_matriculados, t.requer_alocacao_ic AS t_requer_ic,
     t.horario_sigaa AS t_horario, t.aulas_semanais AS t_aulas,
     t.permitir_mudar_formato AS t_mudar_formato,
@@ -26,6 +26,7 @@ export interface TurmaRow {
     t_codigo: string;
     t_semestre: string;
     t_cursos: string;
+    t_periodo?: string | null;
     t_vagas: number;
     t_matriculados: number;
     t_requer_ic: boolean;
@@ -64,6 +65,7 @@ export interface CriarTurmaInput {
     codigoTurma: string;
     semestre: string;
     cursosOfertados: string;
+    periodo?: string;
     vagas: number;
     matriculados: number;
     requerAlocacaoIc: boolean;
@@ -77,6 +79,7 @@ export interface AtualizarTurmaInput {
     codigoTurma?: string;
     semestre?: string;
     cursosOfertados?: string;
+    periodo?: string;
     vagas?: number;
     matriculados?: number;
     requerAlocacaoIc?: boolean;
@@ -186,6 +189,7 @@ export function mapearTurma(r: TurmaRow, docentes: Map<number, DocentesDaTurma>)
         codigoTurma: r.t_codigo,
         semestre: r.t_semestre,
         cursosOfertados: r.t_cursos,
+        periodo: r.t_periodo ?? periodoCurricularPadrao(r.d_codigo, r.t_cursos),
         vagas: Number(r.t_vagas),
         matriculados: Number(r.t_matriculados),
         requerAlocacaoIc: Boolean(r.t_requer_ic),
@@ -222,15 +226,17 @@ export class TurmaRepository {
         // Falha cedo com mensagem clara em vez de gravar um horário que o motor não sabe ler
         const aulasNoHorario = obterConjuntoSlots(turma.horarioSigaa).size;
         const aulasSemanais = turma.aulasSemanais ?? (aulasNoHorario > 0 ? aulasNoHorario : null);
+        const periodo = turma.periodo?.trim() || periodoCurricularPadrao(turma.disciplina.codigo, turma.cursosOfertados);
 
         return comTransacao(async (db) => {
             const sqlTurma = `
                 INSERT INTO turma (
-                    id_disciplina, codigo_turma, semestre, cursos_ofertados,
+                    id_disciplina, codigo_turma, semestre, cursos_ofertados, periodo,
                     vagas, matriculados, requer_alocacao_ic, horario_sigaa, aulas_semanais
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 ON CONFLICT (semestre, id_disciplina, codigo_turma) DO UPDATE
                 SET cursos_ofertados = EXCLUDED.cursos_ofertados,
+                    periodo = EXCLUDED.periodo,
                     vagas = EXCLUDED.vagas,
                     matriculados = EXCLUDED.matriculados,
                     requer_alocacao_ic = EXCLUDED.requer_alocacao_ic,
@@ -244,6 +250,7 @@ export class TurmaRepository {
                 turma.codigoTurma,
                 turma.semestre,
                 turma.cursosOfertados,
+                periodo,
                 turma.vagas,
                 turma.matriculados,
                 turma.requerAlocacaoIc,
@@ -253,6 +260,7 @@ export class TurmaRepository {
 
             const turmaId = Number(res.rows[0].id);
             turma.aulasSemanais = aulasSemanais;
+            turma.periodo = periodo;
             turma.id = turmaId;
 
             await substituirVinculosDocentes(
@@ -275,19 +283,21 @@ export class TurmaRepository {
         const aulasSemanais = dados.aulasSemanais !== undefined
             ? dados.aulasSemanais
             : (aulasNoHorario > 0 ? aulasNoHorario : null);
+        const periodo = dados.periodo?.trim() || periodoCurricularPadrao(dados.disciplinaCodigo, dados.cursosOfertados);
 
         return comTransacao(async (db) => {
             const res = await db.query<{ id: number }>(`
                 INSERT INTO turma (
-                    id_disciplina, codigo_turma, semestre, cursos_ofertados,
+                    id_disciplina, codigo_turma, semestre, cursos_ofertados, periodo,
                     vagas, matriculados, requer_alocacao_ic, horario_sigaa, aulas_semanais, permitir_mudar_formato
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                 RETURNING id;
             `, [
                 dados.disciplinaCodigo,
                 dados.codigoTurma,
                 dados.semestre,
                 dados.cursosOfertados,
+                periodo,
                 dados.vagas,
                 dados.matriculados,
                 dados.requerAlocacaoIc,
@@ -333,17 +343,19 @@ export class TurmaRepository {
                 SET codigo_turma = $1,
                     semestre = $2,
                     cursos_ofertados = $3,
-                    vagas = $4,
-                    matriculados = $5,
-                    requer_alocacao_ic = $6,
-                    horario_sigaa = $7,
-                    aulas_semanais = $8,
-                    permitir_mudar_formato = $9
-                WHERE id = $10;
+                    periodo = $4,
+                    vagas = $5,
+                    matriculados = $6,
+                    requer_alocacao_ic = $7,
+                    horario_sigaa = $8,
+                    aulas_semanais = $9,
+                    permitir_mudar_formato = $10
+                WHERE id = $11;
             `, [
                 dados.codigoTurma ?? atual.codigoTurma,
                 dados.semestre ?? atual.semestre,
                 dados.cursosOfertados ?? atual.cursosOfertados,
+                dados.periodo?.trim() || atual.periodo || periodoCurricularPadrao(atual.disciplina.codigo, dados.cursosOfertados ?? atual.cursosOfertados),
                 dados.vagas ?? atual.vagas,
                 dados.matriculados ?? atual.matriculados,
                 dados.requerAlocacaoIc ?? atual.requerAlocacaoIc,
