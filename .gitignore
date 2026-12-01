@@ -1,3 +1,8 @@
+### Compiled Java / Build Output ###
+*.class
+bin/
+bin-test/
+
 ### IntelliJ IDEA ###
 out/
 !**/src/main/**/out/
@@ -12,9 +17,6 @@ out/
 .settings
 .springBeans
 .sts4-cache
-bin/
-!**/src/main/**/bin/
-!**/src/test/**/bin/
 
 ### NetBeans ###
 /nbproject/private/
@@ -28,3 +30,10 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### SQLite / Local Data ###
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
