@@ -202,6 +202,8 @@ describe("Motor de sugestões com o rascunho do front", () => {
 
         const r = sugerirResolucoes(base.turmas, salas, alocacoes);
         assert.ok(r.naoResolvidos.some((n) => n.turmaId === fixa.turma.id), JSON.stringify(r.naoResolvidos));
+        assert.ok(!r.plano?.mudancas.some((m) => m.turmaId === fixa.turma.id), "DEFINITIVA não entra no plano automático");
+        assert.ok((r.alternativasPorTurma[fixa.turma.id!] ?? []).length > 0, "DEFINITIVA em conflito recebe alternativas para decisão na tela Conflitos");
     });
 });
 

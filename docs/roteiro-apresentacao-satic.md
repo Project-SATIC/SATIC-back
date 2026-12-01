@@ -67,7 +67,7 @@ SELECT t.id,
        t.periodo,
        t.horario_sigaa
 FROM turma t
-JOIN disciplina d ON d.codigo = t.codigo_disciplina
+JOIN disciplina d ON d.codigo = t.id_disciplina
 ORDER BY d.codigo, t.codigo_turma
 LIMIT 25;
 ```
@@ -110,7 +110,7 @@ SELECT a.id,
        a.atualizado_em
 FROM alocacao a
 JOIN turma t ON t.id = a.id_turma
-JOIN disciplina d ON d.codigo = t.codigo_disciplina
+JOIN disciplina d ON d.codigo = t.id_disciplina
 JOIN sala s ON s.id = a.id_sala
 ORDER BY a.atualizado_em DESC
 LIMIT 15;
@@ -156,7 +156,7 @@ WHERE matricula_siape = '9988776';
 
 -- 2. Verificar a nova turma conjunta e o vínculo com o docente:
 SELECT t.id,
-       t.codigo_disciplina,
+       t.id_disciplina,
        d.nome AS nome_disciplina,
        t.cursos_ofertados,
        t.periodo,
@@ -164,10 +164,10 @@ SELECT t.id,
        t.horario_sigaa,
        p.nome AS docente_vinculado
 FROM turma t
-JOIN disciplina d ON d.codigo = t.codigo_disciplina
-LEFT JOIN turma_professor tp ON tp.id_turma = t.id
-LEFT JOIN professor p ON p.matricula_siape = tp.matricula_siape
-WHERE t.codigo_disciplina = 'COMP399';
+JOIN disciplina d ON d.codigo = t.id_disciplina
+LEFT JOIN professor_turma pt ON pt.id_turma = t.id
+LEFT JOIN professor p ON p.matricula_siape = pt.matricula_siape
+WHERE t.id_disciplina = 'COMP399';
 ```
 
 ---
@@ -202,13 +202,13 @@ FROM sala
 WHERE nome ILIKE '%Lab 02%' OR status = 'Manutenção';
 
 -- 2. Restrições (RN-02) e preferências de horário do docente no banco:
-SELECT matricula_siape, dia_semana, slot_tempo, tipo
+SELECT matricula_siape, horario, tipo
 FROM (
-    SELECT matricula_siape, dia_semana, slot_tempo, 'indisponivel' AS tipo FROM restricoes_horario
+    SELECT matricula_siape, horario_indisponivel AS horario, 'indisponivel' AS tipo FROM restricoes_horario
     UNION ALL
-    SELECT matricula_siape, dia_semana, slot_tempo, 'preferencial' AS tipo FROM preferencias_horario
+    SELECT matricula_siape, horario_preferencial AS horario, 'preferencial' AS tipo FROM preferencias_horario
 ) disp
-ORDER BY matricula_siape, dia_semana, slot_tempo
+ORDER BY matricula_siape, horario
 LIMIT 20;
 ```
 
@@ -227,10 +227,14 @@ LIMIT 20;
 2. **Publicar a Grade Oficial do Semestre (`Publicar grade`):**
    * Com todos os ajustes confirmados, clique no botão **"Publicar grade"** na barra da grade.
    * Mostre que o status no topo muda para **"Grade 2026.2 publicada"** e todas as alocações passam do status `RASCUNHO` para **`DEFINITIVA`** (protegidas contra sobrescrita acidental).
-3. **Exportar para o Google Agenda (`.ICS`), Planilha (`.CSV`) e PDF:**
-   * Clique no botão de menu (**ícone hambúrguer `☰`** no canto superior direito da topbar).
-   * Clique em **"Exportar agenda (.ics)"** — mostre o arquivo `.ics` baixado, pronto para ser importado diretamente no **Google Agenda** das salas do IC.
-   * Clique em **"Exportar CSV"** ou **"Imprimir / Salvar PDF"** para demonstrar os relatórios oficiais.
+3. **Exportar para o Google Agenda (`.ICS`), Planilha SIAP (`.XLSX`), Ocupação (`.CSV`) e PDFs:**
+   * Clique no botão **"Exportar"** na barra de ferramentas da Grade.
+   * Mostre os **5 exportadores nativos** disponíveis:
+     * **`Agenda (ICS · Google Agenda)`** — baixa o arquivo `.ics` pronto para importar no Google Agenda das salas do IC;
+     * **`Grade oficial (PDF)`** — abre a impressão institucional em A4 paisagem com turnos e quadro geral;
+     * **`Grade por professor (PDF)`** — resumo de carga docente + fichas individuais com indisponibilidades/preferências;
+     * **`Planilha SIAP (XLSX)`** — arquivo `.xlsx` com 3 abas (*Oferta SIAP*, *Ocupacao Salas*, *Carga Docente*);
+     * **`Ocupação de salas (CSV)`** — planilha de ocupação semanal por espaço físico.
 
 ### 🗄️ Prova Final no PostgreSQL — A Trilha de Auditoria (`auditoria_log`)
 > [!TIP]
@@ -244,9 +248,10 @@ SELECT * FROM semestre_publicacao;
 
 -- 2. Exibir o histórico completo de tudo o que foi feito ao vivo na apresentação:
 SELECT id,
-       tabela,
+       entidade,
        operacao,
-       chave_registro,
+       entidade_id,
+       autor,
        criado_em,
        dados_anteriores,
        dados_novos

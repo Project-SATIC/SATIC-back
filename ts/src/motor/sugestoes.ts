@@ -499,9 +499,21 @@ export function sugerirResolucoes(
         naoResolvidos.push({ turmaId: t.id!, turma: chaveTurma(t), motivo: `nenhuma combinação encontrada dentro do limite (${motivo}${atual ? "" : ", pendente"})` });
     }
 
-    // Alternativas por turma: cada alvo isolado, com as demais turmas como estão hoje
+    // Alternativas por turma: cada alvo isolado (e turmas DEFINITIVA em conflito), com as demais turmas como estão hoje
     const alternativasPorTurma: Record<number, Sugestao[]> = {};
-    for (const t of alvosTurmas) {
+    const idsAlternativas = new Set(alvosTurmas.map((t) => t.id!));
+    const turmasParaAlternativas: Turma[] = [...alvosTurmas];
+    for (const nr of naoResolvidos) {
+        const a = alocPorTurma.get(nr.turmaId);
+        if (a && a.status === "DEFINITIVA" && !idsAlternativas.has(nr.turmaId)) {
+            const t = turmaPorId.get(nr.turmaId);
+            if (t) {
+                idsAlternativas.add(nr.turmaId);
+                turmasParaAlternativas.push(t);
+            }
+        }
+    }
+    for (const t of turmasParaAlternativas) {
         if (nos > limite) break;
         const atual = alocPorTurma.get(t.id!);
         const outros: Estado = { alocacoes: alocacoesLegiveis.filter((a) => !mesmaTurma(a.turma, t)) };
